@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  user_id      Int      @id @default(autoincrement())
+  full_name    String
+  email        String   @unique
+  phone        String
+  password     String
+  role         String   @default("USER") // USER, STATION_ADMIN, SUPER_ADMIN
+  address      String?
+  photo        String?
+  gender       String?
+  dob          String?
+  created_at   DateTime @default(now())
+
+  Vehicles     Vehicle[]
+  Bookings     Booking[]
+  Stations     ParkingStation[] @relation("AdminStations")
+}
+
+model ParkingStation {
+  station_id    Int      @id @default(autoincrement())
+  admin_id      Int
+  name          String
+  location      String
+  city          String
+  lat           Float?
+  lng           Float?
+  capacity      Int      @default(100)
+  type          String   @default("building") // building, open_lot
+  opening_time  String   @default("00:00")
+  closing_time  String   @default("23:59")
+  is_open       Boolean  @default(true)
+  show_on_map   Boolean  @default(true)
+  weekly_schedule String?
+  
+  // New Admin details
+  owner_name     String?
+  father_name    String?
+  aadhar_no      String?
+  mobile_no      String?
+  
+  // Extensive location details
+  state          String?
+  district       String?
+  police_station String?
+  post_office    String?
+  village_ward   String?
+  landmark       String?
+  
+  // Photos and Payments
+  photos         String?  // JSON string array
+  payment_status String   @default("Paid")
+  
+  // Rates in INR
+  bicycle_rate  Float    @default(10.0)
+  bike_rate     Float    @default(20.0) // Bike / Scooty
+  car_rate      Float    @default(50.0) // 4 Wheeler
+  ev_rate       Float    @default(60.0)
+  other_rate    Float    @default(40.0)
+
+  created_at    DateTime @default(now())
+
+  Admin         User     @relation("AdminStations", fields: [admin_id], references: [user_id], onDelete: Cascade)
+  Slots         ParkingSlot[]
+}
+
+model ParkingSlot {
+  slot_id       Int      @id @default(autoincrement())
+  station_id    Int
+  slot_number   String
+  floor_number  Int?     // nullable for open_lot
+  slot_type     String   // Bicycle, Bike, Scooty, Car, EV, Other
+  status        String   @default("Available")
+  
+  Station       ParkingStation @relation(fields: [station_id], references: [station_id], onDelete: Cascade)
+  Bookings      Booking[]
+}
+
+model Vehicle {
+  vehicle_id     Int      @id @default(autoincrement())
+  user_id        Int
+  vehicle_number String   @unique
+  vehicle_type   String
+  model          String?
+  brand          String?
+  color          String?
+  photo          String?
+  
+  User           User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  Bookings       Booking[]
+}
+
+model Booking {
+  booking_id    Int      @id @default(autoincrement())
+  user_id       Int?
+  vehicle_id    Int?
+  slot_id       Int
+  booking_date  DateTime @default(now())
+  booking_type  String   @default("Live") // Live, Reservation
+  entry_time    DateTime
+  exit_time     DateTime?
+  expected_exit_time DateTime?
+  status        String   @default("Upcoming")
+  total_amount  Float?
+  amount_paid   Float    @default(0)
+  
+  // Fields for manual (walk-in) bookings
+  is_manual            Boolean  @default(false)
+  guest_name           String?
+  guest_phone          String?
+  guest_vehicle_number String?
+  guest_vehicle_type   String?
+  
+  User          User?    @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  Vehicle       Vehicle? @relation(fields: [vehicle_id], references: [vehicle_id], onDelete: Cascade)
+  Slot          ParkingSlot @relation(fields: [slot_id], references: [slot_id], onDelete: Cascade)
+}
